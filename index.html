@@ -177,6 +177,10 @@ td.name{font-weight:700}
 .viewer .row:has(> [data-act="new-round"]){display:none}
 .viewer #view-ronde > p.small,.viewer .court.rec .fun-note{display:none}
 
+/* Uitleg puntentelling */
+.scorehelp ol{margin:0 0 8px;padding-left:1.2em;display:flex;flex-direction:column;gap:6px;font-size:.92rem;line-height:1.45}
+.scorehelp summary{font-weight:700}
+
 /* Thuis / uit */
 .ha{align-self:flex-start;font-family:var(--font-display);font-weight:700;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;border-radius:999px;padding:2px 8px;margin-bottom:3px}
 .ha.home{background:var(--court);color:#fff}
@@ -1161,6 +1165,31 @@ function renderSchema(){
     ${matrix}`;
 }
 
+// Uitleg van de puntentelling, zichtbaar voor iedereen (ook in de kijkversie)
+function scoringHelp(rows){
+  const mode = S.rankBy === "total" ? "total" : S.rankBy === "wins" ? "wins" : "avg";
+  const fmt = v => v.toFixed(1).replace(".", ",");
+  const top = rows.find(r => r.played > 0);
+  const how = {
+    avg: `<b>Rangschikking: gemiddeld aantal punten per wedstrijd</b> (kolom <b>Gem.</b> = Ptn ÷ Gesp.). Winnen of verliezen telt niet apart: elk punt telt. Een nipte nederlaag (5–6) levert dus meer op dan een grote (1–6).`,
+    total: `<b>Rangschikking: alle punten opgeteld</b> (kolom <b>Ptn</b>). Elk punt telt, ook in een verloren wedstrijd.`,
+    wins: `<b>Rangschikking: wedstrijdpunten</b> (kolom <b>Wpt</b>): winst = 3, gelijkspel = 1, verlies = 0. De score zelf telt alleen mee bij een gelijke stand.`
+  }[mode];
+  const example = !top ? "" : mode === "avg"
+    ? `Zo staat <b>${esc(pname(top.id))}</b> nu eerste: ${top.pf} punten in ${top.played} ${top.played === 1 ? "wedstrijd" : "wedstrijden"} = <b>${fmt(top.avg)}</b> per wedstrijd.`
+    : mode === "total"
+    ? `Zo staat <b>${esc(pname(top.id))}</b> nu eerste met <b>${top.pf}</b> punten.`
+    : `Zo staat <b>${esc(pname(top.id))}</b> nu eerste: ${top.w}× winst en ${top.d}× gelijk = <b>${top.mp}</b> wedstrijdpunten.`;
+  return `<details class="panel scorehelp" open>
+    <summary>Hoe werkt de puntentelling?</summary>
+    <ol>
+      <li><b>Iedereen krijgt de score van zijn eigen team.</b> Wint het thuisteam 6–4, dan krijgen beide thuisspelers 6 punten (6 voor, 4 tegen) en beide uitspelers 4 punten (4 voor, 6 tegen).</li>
+      <li>${how}</li>
+      <li><b>Gelijke stand?</b> Dan beslist het saldo (<b>+/−</b> = punten voor min punten tegen), daarna het totaal aantal punten.</li>
+    </ol>
+    ${example ? `<p class="small" style="margin:0">${example}</p>` : ""}
+  </details>`;
+}
 function renderStand(){
   const rows = ranking("main").filter(s => { const p = P(s.id); return !(p && p.rec) || s.played > 0; });
   const recRows = ranking("rec").filter(s => s.played > 0);
@@ -1176,7 +1205,8 @@ function renderStand(){
           <option value="total" ${S.rankBy==="total"?'selected':''}>Totaal punten</option>
           <option value="wins" ${S.rankBy==="wins"?'selected':''}>Overwinningen (3-1-0)</option>
         </select></label></div>
-    <p class="muted small" style="margin:0">Iedereen krijgt individueel de punten van zijn team. ${unequal && S.rankBy==="total" ? '<b style="color:var(--warn)">Let op: niet iedereen speelde evenveel. "Punten per match" is eerlijker.</b>' : `${played} wedstrijden gespeeld.`}</p>
+    ${scoringHelp(rows)}
+    <p class="muted small" style="margin:0">${unequal && S.rankBy==="total" ? '<b style="color:var(--warn)">Let op: niet iedereen speelde evenveel. "Punten per match" is eerlijker.</b>' : `${played} wedstrijden gespeeld.`}</p>
     <div class="tablewrap"><table>
       <thead><tr><th class="l">#</th><th class="l">Naam</th><th>Gesp.</th><th>W</th><th>G</th><th>V</th><th>Ptn</th><th>Tegen</th><th>+/−</th><th>Gem.</th>${S.rankBy==="wins"?'<th>Wpt</th>':''}<th class="l">Speelde met</th></tr></thead>
       <tbody>${rows.map((s,i) => `<tr class="p${i+1}">
